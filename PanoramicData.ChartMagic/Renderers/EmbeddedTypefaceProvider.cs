@@ -78,7 +78,29 @@ internal sealed class EmbeddedTypefaceProvider : ITypefaceProvider
 		SKFontStyleSlant fontStyle)
 		=> Typeface.Value;
 
-	private static SKTypeface? Load()
+	/// <summary>
+	/// Runs the loader, treating an unavailable native SkiaSharp as "no typeface".
+	/// </summary>
+	/// <remarks>
+	/// The browser has no libSkiaSharp, so the first native call throws DllNotFoundException
+	/// wrapped in TypeInitializationException. SVG output does not need Skia to draw, only to
+	/// measure, and <see cref="TextMeasure"/> already estimates when there is no typeface.
+	/// </remarks>
+	internal static SKTypeface? LoadSafely(Func<SKTypeface?> loader)
+	{
+		try
+		{
+			return loader();
+		}
+		catch (Exception exception) when (exception is DllNotFoundException or TypeInitializationException or PlatformNotSupportedException)
+		{
+			return null;
+		}
+	}
+
+	private static SKTypeface? Load() => LoadSafely(LoadFromResource);
+
+	private static SKTypeface? LoadFromResource()
 	{
 		using var stream = typeof(EmbeddedTypefaceProvider)
 			.GetTypeInfo()
