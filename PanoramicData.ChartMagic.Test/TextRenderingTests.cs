@@ -41,6 +41,26 @@ public class TextRenderingTests : RenderTest
 	}
 
 	/// <summary>
+	/// A host with no native SkiaSharp, such as the browser, degrades to estimated widths.
+	/// </summary>
+	/// <remarks>
+	/// The demo runs under WebAssembly, where libSkiaSharp does not exist. Loading the typeface
+	/// there throws, and a thrown Lazy factory is cached, so every later chart failed too.
+	/// </remarks>
+	[Theory]
+	[InlineData(typeof(DllNotFoundException))]
+	[InlineData(typeof(TypeInitializationException))]
+	[InlineData(typeof(PlatformNotSupportedException))]
+	public void TypefaceLoad_WithoutNativeSkia_ReturnsNull(Type exceptionType)
+	{
+		var exception = (Exception)Activator.CreateInstance(exceptionType, true)!;
+
+		var typeface = EmbeddedTypefaceProvider.LoadSafely(() => throw exception);
+
+		typeface.Should().BeNull("a missing native library must fall back to estimated widths, not throw");
+	}
+
+	/// <summary>
 	/// The embedded font loads as a usable typeface.
 	/// </summary>
 	/// <remarks>
